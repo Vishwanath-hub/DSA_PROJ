@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlgoViz Studio — Interactive Data Structures Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & animation classes */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.7);
+      border-radius: 9999px;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.75) translateY(8px); }
+      70% { transform: scale(1.04) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes dropIn {
+      0% { opacity: 0; transform: translateY(-38px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes liftOut {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-34px) scale(0.92); }
+    }
+    @keyframes slideInRight {
+      0% { opacity: 0; transform: translateX(32px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes slideOutLeft {
+      0% { opacity: 1; transform: translateX(0); }
+      100% { opacity: 0; transform: translateX(-32px); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .node-pop-in { animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .stack-item-enter { animation: dropIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .stack-item-exit { animation: liftOut 0.32s ease-in forwards; }
+    .queue-item-enter { animation: slideInRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .queue-item-exit { animation: slideOutLeft 0.32s ease-in forwards; }
+    .animate-shake { animation: shake 0.42s ease-in-out; }
+    .hanoi-disk { transition: transform 0.3s ease, box-shadow 0.25s ease, background-color 0.25s ease; }
+    .tree-node { transition: left 0.35s ease, top 0.35s ease, background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease; }
+    .tree-edge { transition: stroke 0.25s ease, stroke-width 0.25s ease; }
+
+    .state-active {
+      border-color: #6366f1 !important;
+      background-color: rgba(99, 102, 241, 0.24) !important;
+      box-shadow: 0 0 18px rgba(99, 102, 241, 0.45) !important;
+    }
+    .state-compare {
+      border-color: #f59e0b !important;
+      background-color: rgba(245, 158, 11, 0.24) !important;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.4) !important;
+    }
+    .state-found {
+      border-color: #10b981 !important;
+      background-color: rgba(16, 185, 129, 0.24) !important;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.42) !important;
+    }
+    .state-delete {
+      border-color: #f43f5e !important;
+      background-color: rgba(244, 63, 94, 0.26) !important;
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.45) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col lg:flex-row">
+  <!-- Mobile Drawer Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 shrink-0 bg-slate-900/95 border-r border-slate-800 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+    <div class="p-4 overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between px-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center font-mono font-bold text-indigo-400">
+            DS
+          </div>
+          <div>
+            <div class="font-bold text-sm tracking-tight text-white">AlgoViz Studio</div>
+            <div class="text-[11px] font-mono text-slate-400">Data Structures Lab</div>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <nav class="space-y-1" aria-label="Data Structures">
+        <button data-module="stack" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-indigo-400">01</span>
+          <span>Stack (LIFO)</span>
+        </button>
+        <button data-module="queue" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-cyan-400">02</span>
+          <span>Queue (FIFO)</span>
+        </button>
+        <button data-module="hanoi" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-amber-400">03</span>
+          <span>Tower of Hanoi</span>
+        </button>
+        <button data-module="sll" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-emerald-400">04</span>
+          <span>Singly Linked List</span>
+        </button>
+        <button data-module="cll" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-teal-400">05</span>
+          <span>Circular Linked List</span>
+        </button>
+        <button data-module="sparse" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-purple-400">06</span>
+          <span>Sparse Matrix</span>
+        </button>
+        <button data-module="btree" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-sky-400">07</span>
+          <span>Binary Tree</span>
+        </button>
+        <button data-module="traversal" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-amber-300">08</span>
+          <span>Tree Traversals</span>
+        </button>
+        <button data-module="bst" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-violet-400">09</span>
+          <span>Binary Search Tree</span>
+        </button>
+        <button data-module="avl" type="button" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800/70 transition">
+          <span class="font-mono text-[11px] text-rose-400">10</span>
+          <span>AVL Tree</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Global Speed Slider -->
+    <div class="p-4 border-t border-slate-800 bg-slate-900">
+      <div class="flex items-center justify-between text-xs font-mono mb-2">
+        <span class="text-slate-400">Animation Speed</span>
+        <span id="speed-label" class="text-indigo-300 font-semibold">1.0x</span>
+      </div>
+      <input id="global-speed" type="range" min="150" max="1000" step="50" value="500" class="w-full accent-indigo-500 cursor-pointer" />
+      <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+        <span>Fast</span>
+        <span>Slow</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/90 px-4 sm:px-6 py-4">
+      <div class="max-w-6xl mx-auto flex items-start sm:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3">
+          <button id="mobile-menu-btn" type="button" class="lg:hidden mt-0.5 sm:mt-0 p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white">☰</button>
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 id="module-title" class="text-lg sm:text-2xl font-bold tracking-tight text-white">Stack (LIFO)</h1>
+              <span id="module-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Linear Structure</span>
+            </div>
+            <p id="module-subtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">Last-In, First-Out container where insertions and deletions occur exclusively at the Top.</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast-banner" class="fixed top-20 right-4 sm:right-6 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-200 flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl text-xs sm:text-sm font-mono text-white">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-indigo-400"></span>
+      <span id="toast-text">Ready</span>
+    </div>
+
+    <!-- Workspace & Controls -->
+    <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto flex flex-col gap-5">
+      <!-- Control Panel -->
+      <section aria-label="Controls" class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4">
+        <div id="controls-container" class="flex flex-wrap items-center gap-2.5"></div>
+      </section>
+
+      <!-- Visualization Canvas -->
+      <section aria-label="Visualization Stage" class="flex-1 min-h-[340px] bg-slate-900/45 border border-slate-800/90 rounded-2xl p-5 sm:p-8 flex items-center justify-center relative overflow-hidden">
+        <div id="workspace-stage" class="w-full flex items-center justify-center"></div>
+      </section>
+
+      <!-- Information & Complexity Panel -->
+      <section aria-label="Complexity and Operation Info" class="grid grid-cols-1 md:grid-cols-4 gap-3.5">
+        <div class="md:col-span-1 bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-indigo-400 mb-1">Current Operation</div>
+          <div id="op-name" class="text-sm font-bold text-white font-mono">Stack Ready</div>
+          <p id="op-description" class="text-xs text-slate-400 mt-1.5 leading-relaxed">Push drops an element onto TOP; Pop lifts TOP off; Peek inspects TOP without removing it.</p>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 mb-1">Average / Typical</div>
+          <div id="time-avg" class="text-xl font-bold text-white font-mono">O(1)</div>
+          <div id="time-avg-note" class="text-xs text-slate-400 mt-1">Push / Pop / Peek</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-amber-400 mb-1">Worst Case</div>
+          <div id="time-worst" class="text-xl font-bold text-white font-mono">O(n)</div>
+          <div id="time-worst-note" class="text-xs text-slate-400 mt-1">Full traversal scan</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-cyan-400 mb-1">Space Complexity</div>
+          <div id="space-comp" class="text-xl font-bold text-white font-mono">O(n)</div>
+          <div id="space-note" class="text-xs text-slate-400 mt-1">Max capacity = 6</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * GLOBAL STATE, SPEED CONTROLS, TOASTS & SHARED RENDER HELPERS
+     * ============================================================================
+     */
+    const AppState = {
+      activeModule: 'stack',
+      animDelay: 500,
+      isBusy: false,
+      runId: 0
+    };
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function inputHTML(id, placeholder, type = 'text', extraClass = '') {
+      return `<input id="${id}" type="${type}" placeholder="${placeholder}" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/90 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-28 sm:w-32 ${extraClass}" />`;
+    }
+
+    function btnHTML(id, label, variant = 'secondary') {
+      const styles = {
+        primary: 'bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-500/50 shadow-lg shadow-indigo-600/20',
+        emerald: 'bg-emerald-600/90 hover:bg-emerald-500 text-white border-emerald-500/40',
+        amber: 'bg-amber-500/90 hover:bg-amber-400 text-slate-950 font-semibold border-amber-400/40',
+        rose: 'bg-rose-600/90 hover:bg-rose-500 text-white border-rose-500/40',
+        secondary: 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
+      };
+      return `<button id="${id}" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border transition-all cursor-pointer active:scale-95 ${styles[variant] || styles.secondary}">${label}</button>`;
+    }
+
+    function traversalBarHTML(activeOrder, outputArr, emptyText) {
+      const badges = outputArr.length
+        ? outputArr.map((v, i) => `<span class="px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 text-amber-200 text-xs font-mono">${i > 0 ? '→ ' : ''}${v}</span>`).join('')
+        : `<span class="text-slate-500 italic">${emptyText}</span>`;
+      return `
+        <div class="w-full max-w-4xl bg-slate-900/95 border border-slate-800 rounded-xl px-4 py-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="text-amber-300 font-semibold">${activeOrder || 'Traversal Output'}</span>
+            <span class="text-slate-400">Count: <strong class="text-white">${outputArr.length}</strong></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 min-h-[26px] text-xs font-mono">
+            ${badges}
+          </div>
+        </div>
+      `;
+    }
+
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toast-banner');
+      const dot = document.getElementById('toast-dot');
+      const text = document.getElementById('toast-text');
+      const colorMap = {
+        info: 'bg-indigo-400',
+        success: 'bg-emerald-400',
+        warning: 'bg-amber-400',
+        error: 'bg-rose-500'
+      };
+      dot.className = `w-2 h-2 rounded-full ${colorMap[type] || colorMap.info}`;
+      text.textContent = message;
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+
+    function updateInfoPanel({ opName, description, avg, avgNote, worst, worstNote, space, spaceNote }) {
+      if (opName !== undefined) document.getElementById('op-name').textContent = opName;
+      if (description !== undefined) document.getElementById('op-description').textContent = description;
+      if (avg !== undefined) document.getElementById('time-avg').textContent = avg;
+      if (avgNote !== undefined) document.getElementById('time-avg-note').textContent = avgNote;
+      if (worst !== undefined) document.getElementById('time-worst').textContent = worst;
+      if (worstNote !== undefined) document.getElementById('time-worst-note').textContent = worstNote;
+      if (space !== undefined) document.getElementById('space-comp').textContent = space;
+      if (spaceNote !== undefined) document.getElementById('space-note').textContent = spaceNote;
+    }
+
+    function renderHierarchicalTree(stage, root, { highlights = {}, edgeHighlights = {}, showBalanceFactor = false, footerHTML = '' } = {}) {
+      if (!root) {
+        stage.innerHTML = `
+          <div class="w-full flex flex-col items-center justify-center gap-6">
+            <div class="text-center py-12 px-6 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 text-slate-400 text-sm font-mono">
+              Tree is empty — add or insert a node to begin.
+            </div>
+            ${footerHTML}
+          </div>
+        `;
+        return;
+      }
+
+      const positions = new Map();
+      const edges = [];
+      let nextX = 0;
+      const xGap = 72;
+      const yGap = 86;
+
+      function assignCoords(node, depth, parent) {
+        if (!node) return;
+        assignCoords(node.left, depth + 1, node);
+        const x = nextX * xGap + 56;
+        const y = depth * yGap + 48;
+        nextX++;
+        positions.set(node.id, { x, y, node });
+        if (parent) {
+          edges.push({ id: `${parent.id}-${node.id}`, fromId: parent.id, toId: node.id });
+        }
+        assignCoords(node.right, depth + 1, node);
+      }
+      assignCoords(root, 0, null);
+
+      const maxX = Math.max(460, nextX * xGap + 56);
+      const maxDepth = Math.max(0, ...Array.from(positions.values()).map((p) => Math.round((p.y - 48) / yGap)));
+      const canvasHeight = Math.max(270, maxDepth * yGap + 105);
+
+      const svgEdges = edges.map((e) => {
+        const from = positions.get(e.fromId);
+        const to = positions.get(e.toId);
+        if (!from || !to) return '';
+        const stroke = edgeHighlights[e.id] || '#475569';
+        const width = edgeHighlights[e.id] ? 3 : 2;
+        return `<line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" stroke="${stroke}" stroke-width="${width}" class="tree-edge" />`;
+      }).join('');
+
+      const nodeDivs = Array.from(positions.values()).map(({ x, y, node }) => {
+        const hlClass = highlights[node.id] || '';
+        const bfBadge = showBalanceFactor
+          ? `<span class="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono ${Math.abs(node.bf || 0) > 1 ? 'text-rose-400 border-rose-500/60' : 'text-cyan-300'}">BF:${node.bf >= 0 ? '+' + (node.bf || 0) : node.bf}</span>`
+          : '';
+        return `
+          <div class="tree-node node-pop-in absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-slate-900 border-2 border-indigo-400/70 flex items-center justify-center font-mono font-bold text-sm text-white shadow-lg ${hlClass}" style="left:${x}px; top:${y}px;">
+            ${bfBadge}
+            <span>${node.val}</span>
+          </div>
+        `;
+      }).join('');
+
+      stage.innerHTML = `
+        <div class="w-full flex flex-col items-center gap-4">
+          <div class="w-full overflow-x-auto pb-2 flex justify-center">
+            <div class="relative shrink-0" style="width:${maxX}px; height:${canvasHeight}px;">
+              <svg class="absolute inset-0 w-full h-full pointer-events-none" width="${maxX}" height="${canvasHeight}">
+                ${svgEdges}
+              </svg>
+              ${nodeDivs}
+            </div>
+          </div>
+          ${footerHTML}
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 1: STACK (LIFO)
+     * ============================================================================
+     */
+    const StackModule = {
+      title: 'Stack (LIFO)',
+      badge: 'Linear Structure',
+      subtitle: 'Last-In, First-Out container where insertions and deletions occur exclusively at the Top.',
+      capacity: 6,
+      items: [],
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.items = [15, 28, 42];
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('stk-input', 'Value', 'number')}
+          ${btnHTML('stk-push-btn', 'Push(val)', 'primary')}
+          ${btnHTML('stk-pop-btn', 'Pop()', 'rose')}
+          ${btnHTML('stk-peek-btn', 'Peek()', 'emerald')}
+          ${btnHTML('stk-trv-btn', '↓ Traverse (Top → Bottom)', 'amber')}
+          ${btnHTML('stk-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('stk-push-btn').onclick = () => this.push();
+        document.getElementById('stk-pop-btn').onclick = () => this.pop();
+        document.getElementById('stk-peek-btn').onclick = () => this.peek();
+        document.getElementById('stk-trv-btn').onclick = () => this.traverse();
+        document.getElementById('stk-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.items = [15, 28, 42];
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.render();
+          showToast('Reset Stack (Capacity = 6)', 'info');
+        };
+        document.getElementById('stk-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') this.push();
+        });
+
+        updateInfoPanel({
+          opName: 'Stack Ready',
+          description: 'Push drops an element onto TOP; Pop lifts TOP off; Peek inspects TOP without removing it.',
+          avg: 'O(1)', avgNote: 'Push / Pop / Peek',
+          worst: 'O(n)', worstNote: 'Full traversal scan',
+          space: 'O(n)', spaceNote: 'Max capacity = 6'
+        });
+
+        this.render();
+      },
+
+      render(highlights = {}, animClasses = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const rows = [];
+        for (let idx = this.capacity - 1; idx >= 0; idx--) {
+          const hasItem = idx < this.items.length;
+          const isTop = idx === this.items.length - 1 && hasItem;
+          const hl = highlights[idx] || '';
+          const anim = animClasses[idx] || '';
+          rows.push(`
+            <div class="relative flex items-center gap-3 h-12">
+              <div class="w-16 text-right font-mono text-xs ${isTop ? 'text-indigo-300 font-bold' : 'text-slate-500'}">
+                ${isTop ? 'TOP →' : `[${idx}]`}
+              </div>
+              <div class="flex-1 h-11 rounded-xl border ${hasItem ? `bg-slate-800/95 border-indigo-400/60 text-white font-mono font-bold shadow ${hl} ${anim}` : 'border-dashed border-slate-800 bg-slate-900/40 text-slate-600 font-mono text-xs'} flex items-center justify-center">
+                ${hasItem ? this.items[idx] : 'empty'}
+              </div>
+            </div>
+          `);
+        }
+
+        stage.innerHTML = `
+          <div class="w-full max-w-xl flex flex-col items-center gap-5">
+            <div id="stack-box" class="w-full max-w-xs bg-slate-900/90 border-x-2 border-b-2 border-slate-700 rounded-b-2xl p-4 space-y-2 shadow-2xl">
+              ${rows.join('')}
+            </div>
+            ${traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Traverse to inspect Stack from TOP to bottom...')}
+          </div>
+        `;
+      },
+
+      async push() {
+        if (AppState.isBusy) return;
+        const input = document.getElementById('stk-input');
+        const val = input.value.trim() === '' ? randomInt(10, 99) : Number(input.value);
+        if (Number.isNaN(val)) {
+          showToast('Enter a valid number', 'error');
+          return;
+        }
+        if (this.items.length >= this.capacity) {
+          const box = document.getElementById('stack-box');
+          if (box) {
+            box.classList.add('animate-shake', 'border-rose-500');
+            setTimeout(() => box && box.classList.remove('animate-shake', 'border-rose-500'), 480);
+          }
+          showToast('Stack Overflow! Container is full.', 'error');
+          updateInfoPanel({
+            opName: 'Stack Overflow',
+            description: `Cannot Push(${val}): stack has reached maximum capacity (${this.capacity}).`
+          });
+          return;
+        }
+        input.value = '';
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.items.push(val);
+        const topIdx = this.items.length - 1;
+        updateInfoPanel({
+          opName: `Push(${val})`,
+          description: `Pushed ${val} onto index [${topIdx}], updating TOP pointer.`
+        });
+        this.render({ [topIdx]: 'state-active' }, { [topIdx]: 'stack-item-enter' });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast(`Pushed ${val}`, 'success');
+          AppState.isBusy = false;
+        }
+      },
+
+      async pop() {
+        if (AppState.isBusy) return;
+        if (this.items.length === 0) {
+          const box = document.getElementById('stack-box');
+          if (box) {
+            box.classList.add('animate-shake', 'border-rose-500');
+            setTimeout(() => box && box.classList.remove('animate-shake', 'border-rose-500'), 480);
+          }
+          showToast('Stack Underflow! Stack is empty.', 'error');
+          updateInfoPanel({
+            opName: 'Stack Underflow',
+            description: 'Cannot Pop(): stack currently contains 0 elements.'
+          });
+          return;
+        }
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const topIdx = this.items.length - 1;
+        const popped = this.items[topIdx];
+        updateInfoPanel({
+          opName: `Pop() → ${popped}`,
+          description: `Lifting ${popped} from TOP (index [${topIdx}]) and decrementing stack size.`
+        });
+        this.render({ [topIdx]: 'state-delete' }, { [topIdx]: 'stack-item-exit' });
+        await sleep(380);
+        if (myRun !== AppState.runId) return;
+        this.items.pop();
+        this.render();
+        showToast(`Popped ${popped}`, 'success');
+        AppState.isBusy = false;
+      },
+
+      async peek() {
+        if (AppState.isBusy) return;
+        if (this.items.length === 0) {
+          showToast('Stack is empty — nothing to Peek', 'warning');
+          return;
+        }
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const topIdx = this.items.length - 1;
+        const topVal = this.items[topIdx];
+        this.render({ [topIdx]: 'state-found' });
+        updateInfoPanel({
+          opName: `Peek() → ${topVal}`,
+          description: `Top element is ${topVal} at index [${topIdx}]. Stack contents remain unchanged.`
+        });
+        showToast(`Top element is ${topVal}`, 'info');
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) {
+          this.render();
+          AppState.isBusy = false;
+        }
+      },
+
+      async traverse() {
+        if (AppState.isBusy || this.items.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.activeOrder = 'Stack Traversal (TOP → Bottom)';
+        this.traversalOutput = [];
+        const visited = {};
+        for (let i = this.items.length - 1; i >= 0; i--) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(this.items[i]);
+          this.render({ ...visited, [i]: 'state-compare' });
+          visited[i] = 'state-found';
+          await sleep(Math.max(260, AppState.animDelay * 0.8));
+        }
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast('Stack traversal complete', 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 2: QUEUE (FIFO)
+     * ============================================================================
+     */
+    const QueueModule = {
+      title: 'Queue (FIFO)',
+      badge: 'Linear Structure',
+      subtitle: 'First-In, First-Out pipeline where elements enter at REAR and exit from FRONT.',
+      capacity: 6,
+      items: [],
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.items = [10, 20, 30];
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('que-input', 'Value', 'number')}
+          ${btnHTML('que-enq-btn', 'Enqueue(val)', 'primary')}
+          ${btnHTML('que-deq-btn', 'Dequeue()', 'rose')}
+          ${btnHTML('que-front-btn', 'Front()', 'emerald')}
+          ${btnHTML('que-trv-btn', '→ Traverse (Front → Rear)', 'amber')}
+          ${btnHTML('que-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('que-enq-btn').onclick = () => this.enqueue();
+        document.getElementById('que-deq-btn').onclick = () => this.dequeue();
+        document.getElementById('que-front-btn').onclick = () => this.front();
+        document.getElementById('que-trv-btn').onclick = () => this.traverse();
+        document.getElementById('que-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.items = [10, 20, 30];
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.render();
+          showToast('Reset Queue', 'info');
+        };
+        document.getElementById('que-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') this.enqueue();
+        });
+
+        updateInfoPanel({
+          opName: 'Queue Ready',
+          description: 'Enqueue inserts at REAR; Dequeue removes from FRONT; Front peeks at the oldest element.',
+          avg: 'O(1)', avgNote: 'Enqueue / Dequeue / Front',
+          worst: 'O(n)', worstNote: 'Linear traversal',
+          space: 'O(n)', spaceNote: 'Max capacity = 6'
+        });
+
+        this.render();
+      },
+
+      render(highlights = {}, animClasses = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const slots = [];
+        for (let i = 0; i < this.capacity; i++) {
+          const hasItem = i < this.items.length;
+          const isFront = i === 0 && hasItem;
+          const isRear = i === this.items.length - 1 && hasItem;
+          const hl = highlights[i] || '';
+          const anim = animClasses[i] || '';
+          const tag = isFront && isRear ? 'FRONT / REAR' : isFront ? 'FRONT' : isRear ? 'REAR' : '';
+          slots.push(`
+            <div class="flex flex-col items-center gap-1.5 min-w-[76px]">
+              <div class="h-5 text-[10px] font-mono font-bold ${tag ? 'text-cyan-300' : 'text-slate-600'}">${tag || `[${i}]`}</div>
+              <div class="w-16 h-16 rounded-xl border ${hasItem ? `bg-slate-800/95 border-cyan-400/60 text-white font-mono font-bold text-base shadow ${hl} ${anim}` : 'border-dashed border-slate-800 bg-slate-900/40 text-slate-600 font-mono text-xs'} flex items-center justify-center">
+                ${hasItem ? this.items[i] : 'empty'}
+              </div>
+            </div>
+          `);
+        }
+
+        stage.innerHTML = `
+          <div class="w-full max-w-4xl flex flex-col items-center gap-6">
+            <div class="w-full overflow-x-auto pb-2 flex justify-center">
+              <div class="flex items-center gap-2.5 px-5 py-4 rounded-2xl bg-slate-900/90 border-y-2 border-slate-700 shadow-xl">
+                ${slots.join('')}
+              </div>
+            </div>
+            ${traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Traverse to inspect Queue from FRONT to REAR...')}
+          </div>
+        `;
+      },
+
+      async enqueue() {
+        if (AppState.isBusy) return;
+        if (this.items.length >= this.capacity) {
+          showToast('Queue is full!', 'error');
+          return;
+        }
+        const input = document.getElementById('que-input');
+        const val = input.value.trim() === '' ? randomInt(10, 99) : Number(input.value);
+        if (Number.isNaN(val)) {
+          showToast('Enter a valid number', 'error');
+          return;
+        }
+        input.value = '';
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.items.push(val);
+        const rearIdx = this.items.length - 1;
+        updateInfoPanel({
+          opName: `Enqueue(${val})`,
+          description: `Inserted ${val} at REAR (index [${rearIdx}]).`
+        });
+        this.render({ [rearIdx]: 'state-active' }, { [rearIdx]: 'queue-item-enter' });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast(`Enqueued ${val}`, 'success');
+          AppState.isBusy = false;
+        }
+      },
+
+      async dequeue() {
+        if (AppState.isBusy) return;
+        if (this.items.length === 0) {
+          showToast('Queue is empty!', 'error');
+          return;
+        }
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const removed = this.items[0];
+        updateInfoPanel({
+          opName: `Dequeue() → ${removed}`,
+          description: `Removing ${removed} from FRONT (index [0]) in FIFO order.`
+        });
+        this.render({ 0: 'state-delete' }, { 0: 'queue-item-exit' });
+        await sleep(380);
+        if (myRun !== AppState.runId) return;
+        this.items.shift();
+        this.render();
+        showToast(`Dequeued ${removed}`, 'success');
+        AppState.isBusy = false;
+      },
+
+      async front() {
+        if (AppState.isBusy || this.items.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.render({ 0: 'state-found' });
+        updateInfoPanel({
+          opName: `Front() → ${this.items[0]}`,
+          description: `FRONT element is ${this.items[0]}.`
+        });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) {
+          this.render();
+          AppState.isBusy = false;
+        }
+      },
+
+      async traverse() {
+        if (AppState.isBusy || this.items.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.activeOrder = 'Queue Traversal (FRONT → REAR)';
+        this.traversalOutput = [];
+        const visited = {};
+        for (let i = 0; i < this.items.length; i++) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(this.items[i]);
+          this.render({ ...visited, [i]: 'state-compare' });
+          visited[i] = 'state-found';
+          await sleep(Math.max(260, AppState.animDelay * 0.8));
+        }
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast('Queue traversal complete', 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 3: TOWER OF HANOI
+     * ============================================================================
+     */
+    const HanoiModule = {
+      title: 'Tower of Hanoi',
+      badge: 'Recursive Puzzle',
+      subtitle: 'Move all disks from Peg A to Peg C without placing a larger disk onto a smaller disk.',
+      diskCount: 4,
+      pegs: [[], [], []],
+      movesCount: 0,
+
+      init() {
+        this.resetPegs(this.diskCount);
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          <label class="flex items-center gap-2 text-xs font-mono text-slate-300 bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl">
+            <span>Disks:</span>
+            <select id="hanoi-disks" class="bg-slate-800 text-white rounded px-1.5 py-0.5">
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
+          ${btnHTML('hanoi-solve-btn', '▶ Solve (Auto-Play)', 'primary')}
+          ${btnHTML('hanoi-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('hanoi-disks').onchange = (e) => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.diskCount = Number(e.target.value);
+          this.resetPegs(this.diskCount);
+        };
+        document.getElementById('hanoi-solve-btn').onclick = () => this.solve();
+        document.getElementById('hanoi-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.resetPegs(this.diskCount);
+        };
+
+        updateInfoPanel({
+          opName: 'Tower of Hanoi Ready',
+          description: `Optimal solution requires 2^n - 1 moves (${Math.pow(2, this.diskCount) - 1} moves for ${this.diskCount} disks).`,
+          avg: 'O(2^n)', avgNote: 'Exponential move count',
+          worst: 'O(2^n)', worstNote: 'Exact minimum moves',
+          space: 'O(n)', spaceNote: 'Call stack depth n'
+        });
+
+        this.render();
+      },
+
+      resetPegs(n) {
+        const disks = [];
+        for (let size = n; size >= 1; size--) disks.push(size);
+        this.pegs = [disks, [], []];
+        this.movesCount = 0;
+        this.render();
+      },
+
+      render(activeDisk = null) {
+        const stage = document.getElementById('workspace-stage');
+        const pegNames = ['Peg A (Source)', 'Peg B (Auxiliary)', 'Peg C (Target)'];
+        const colors = ['', 'bg-cyan-400', 'bg-emerald-400', 'bg-indigo-400', 'bg-amber-400', 'bg-rose-400'];
+
+        const pegCols = this.pegs.map((stack, pIdx) => {
+          const disksHTML = stack.map((size, dIdx) => {
+            const widthPct = 30 + size * 13;
+            const isMoving = activeDisk === size;
+            return `
+              <div class="hanoi-disk h-7 rounded-lg ${colors[size] || 'bg-indigo-400'} text-slate-950 font-mono font-bold text-xs flex items-center justify-center shadow ${isMoving ? 'ring-2 ring-white scale-105' : ''}" style="width:${widthPct}%; margin-bottom:${dIdx === 0 ? '4px' : '3px'};">
+                D${size}
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="flex-1 flex flex-col items-center justify-end h-56 relative">
+              <div class="w-2 h-44 bg-slate-600 rounded-t-full"></div>
+              <div class="absolute bottom-7 inset-x-2 flex flex-col-reverse items-center">
+                ${disksHTML}
+              </div>
+              <div class="w-full h-3 bg-slate-700 rounded-full"></div>
+              <div class="mt-2 text-xs font-mono text-slate-300">${pegNames[pIdx]}</div>
+            </div>
+          `;
+        }).join('');
+
+        stage.innerHTML = `
+          <div class="w-full max-w-4xl flex flex-col items-center gap-4">
+            <div class="w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-6 flex items-end gap-4 shadow-xl">
+              ${pegCols}
+            </div>
+            <div class="text-xs font-mono text-slate-400">
+              Moves Executed: <strong class="text-amber-300">${this.movesCount}</strong> / <strong class="text-slate-200">${Math.pow(2, this.diskCount) - 1}</strong>
+            </div>
+          </div>
+        `;
+      },
+
+      async solve() {
+        if (AppState.isBusy) return;
+        this.resetPegs(this.diskCount);
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const plan = [];
+
+        const recordMoves = (n, from, aux, to) => {
+          if (n === 0) return;
+          recordMoves(n - 1, from, to, aux);
+          plan.push([from, to]);
+          recordMoves(n - 1, aux, from, to);
+        };
+        recordMoves(this.diskCount, 0, 1, 2);
+
+        const labels = ['A', 'B', 'C'];
+        for (const [from, to] of plan) {
+          if (myRun !== AppState.runId) return;
+          const disk = this.pegs[from].pop();
+          this.pegs[to].push(disk);
+          this.movesCount++;
+          updateInfoPanel({
+            opName: `Move ${this.movesCount}: Disk ${disk} (${labels[from]} → ${labels[to]})`,
+            description: `Moved top disk D${disk} from Peg ${labels[from]} to Peg ${labels[to]}.`
+          });
+          this.render(disk);
+          await sleep(Math.max(180, AppState.animDelay * 0.7));
+        }
+
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast('Tower of Hanoi Solved!', 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 4: SINGLY LINKED LIST
+     * ============================================================================
+     */
+    const SinglyLinkedListModule = {
+      title: 'Singly Linked List',
+      badge: 'Pointer Structure',
+      subtitle: 'Nodes connected via single forward pointers from HEAD to NULL.',
+      nodes: [12, 24, 36, 48],
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.nodes = [12, 24, 36, 48];
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('sll-input', 'Value', 'number')}
+          ${btnHTML('sll-head-btn', 'Insert Head', 'primary')}
+          ${btnHTML('sll-tail-btn', 'Insert Tail', 'emerald')}
+          ${btnHTML('sll-del-head-btn', 'Delete Head', 'rose')}
+          ${btnHTML('sll-del-val-btn', 'Delete Value', 'secondary')}
+          ${btnHTML('sll-trv-btn', '→ Traverse', 'amber')}
+          ${btnHTML('sll-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('sll-head-btn').onclick = () => this.insertHead();
+        document.getElementById('sll-tail-btn').onclick = () => this.insertTail();
+        document.getElementById('sll-del-head-btn').onclick = () => this.deleteHead();
+        document.getElementById('sll-del-val-btn').onclick = () => this.deleteValue();
+        document.getElementById('sll-trv-btn').onclick = () => this.traverse();
+        document.getElementById('sll-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.nodes = [12, 24, 36, 48];
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.render();
+          showToast('Reset Singly Linked List', 'info');
+        };
+
+        updateInfoPanel({
+          opName: 'Singly Linked List Ready',
+          description: 'Each node stores a value and a `next` reference pointing to the following node.',
+          avg: 'O(1) / O(n)', avgNote: 'Head ops O(1), search/tail O(n)',
+          worst: 'O(n)', worstNote: 'Traversal or value deletion',
+          space: 'O(n)', spaceNote: 'n heap-allocated nodes'
+        });
+
+        this.render();
+      },
+
+      render(highlights = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const items = this.nodes.map((val, idx) => {
+          const hl = highlights[idx] || '';
+          const isLast = idx === this.nodes.length - 1;
+          return `
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="flex flex-col items-center">
+                <span class="text-[10px] font-mono font-bold mb-1 ${idx === 0 ? 'text-emerald-400' : 'text-transparent'}">HEAD</span>
+                <div class="node-pop-in w-20 h-14 rounded-xl bg-slate-900 border-2 border-emerald-400/60 flex flex-col items-center justify-center font-mono shadow ${hl}">
+                  <span class="text-sm font-bold text-white">${val}</span>
+                  <span class="text-[10px] text-slate-400">next</span>
+                </div>
+              </div>
+              <div class="flex items-center font-mono text-xs ${isLast ? 'text-slate-500' : 'text-emerald-300'}">
+                <span>→</span>
+                ${isLast ? '<span class="ml-1 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px]">NULL</span>' : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        stage.innerHTML = `
+          <div class="w-full max-w-5xl flex flex-col items-center gap-6">
+            <div class="w-full overflow-x-auto pb-3 flex items-center justify-center min-h-[120px]">
+              ${this.nodes.length ? `<div class="flex items-center gap-1 px-4">${items}</div>` : '<div class="text-sm font-mono text-slate-500">List is empty (HEAD → NULL)</div>'}
+            </div>
+            ${traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Traverse to walk from HEAD to NULL...')}
+          </div>
+        `;
+      },
+
+      async insertHead() {
+        if (AppState.isBusy) return;
+        const input = document.getElementById('sll-input');
+        const val = input.value.trim() === '' ? randomInt(10, 99) : Number(input.value);
+        if (Number.isNaN(val)) return;
+        input.value = '';
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.nodes.unshift(val);
+        updateInfoPanel({ opName: `InsertHead(${val})`, description: `Created node ${val}, pointed its next to old HEAD, and updated HEAD.` });
+        this.render({ 0: 'state-active' });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) { this.render(); AppState.isBusy = false; }
+      },
+
+      async insertTail() {
+        if (AppState.isBusy) return;
+        const input = document.getElementById('sll-input');
+        const val = input.value.trim() === '' ? randomInt(10, 99) : Number(input.value);
+        if (Number.isNaN(val)) return;
+        input.value = '';
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.nodes.push(val);
+        const lastIdx = this.nodes.length - 1;
+        updateInfoPanel({ opName: `InsertTail(${val})`, description: `Appended ${val} at tail and pointed its next reference to NULL.` });
+        this.render({ [lastIdx]: 'state-active' });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) { this.render(); AppState.isBusy = false; }
+      },
+
+      async deleteHead() {
+        if (AppState.isBusy || this.nodes.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const removed = this.nodes[0];
+        this.render({ 0: 'state-delete' });
+        updateInfoPanel({ opName: `DeleteHead() → ${removed}`, description: `Detaching HEAD (${removed}) and advancing HEAD to next node.` });
+        await sleep(380);
+        if (myRun !== AppState.runId) return;
+        this.nodes.shift();
+        this.render();
+        AppState.isBusy = false;
+      },
+
+      async deleteValue() {
+        if (AppState.isBusy || this.nodes.length === 0) return;
+        const input = document.getElementById('sll-input');
+        const target = input.value.trim() === '' ? this.nodes[0] : Number(input.value);
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        for (let i = 0; i < this.nodes.length; i++) {
+          if (myRun !== AppState.runId) return;
+          if (this.nodes[i] === target) {
+            this.render({ [i]: 'state-delete' });
+            updateInfoPanel({ opName: `DeleteValue(${target})`, description: `Found ${target} at index ${i}; re-routing previous pointer around it.` });
+            await sleep(420);
+            if (myRun !== AppState.runId) return;
+            this.nodes.splice(i, 1);
+            this.render();
+            showToast(`Deleted ${target}`, 'success');
+            AppState.isBusy = false;
+            return;
+          }
+          this.render({ [i]: 'state-compare' });
+          await sleep(260);
+        }
+        showToast(`Value ${target} not found`, 'warning');
+        this.render();
+        AppState.isBusy = false;
+      },
+
+      async traverse() {
+        if (AppState.isBusy || this.nodes.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.activeOrder = 'Singly Linked List Traversal (HEAD → NULL)';
+        this.traversalOutput = [];
+        const visited = {};
+        for (let i = 0; i < this.nodes.length; i++) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(this.nodes[i]);
+          this.render({ ...visited, [i]: 'state-compare' });
+          visited[i] = 'state-found';
+          await sleep(Math.max(260, AppState.animDelay * 0.8));
+        }
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast('Traversal reached NULL', 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 5: CIRCULAR LINKED LIST
+     * ============================================================================
+     */
+    const CircularLinkedListModule = {
+      title: 'Circular Linked List',
+      badge: 'Cyclic Pointer Structure',
+      subtitle: 'Last node points back to HEAD, forming a continuous circular chain.',
+      nodes: [5, 15, 25, 35],
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.nodes = [5, 15, 25, 35];
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('cll-input', 'Value', 'number')}
+          ${btnHTML('cll-head-btn', 'Insert Head', 'primary')}
+          ${btnHTML('cll-tail-btn', 'Insert Tail', 'emerald')}
+          ${btnHTML('cll-del-head-btn', 'Delete Head', 'rose')}
+          ${btnHTML('cll-trv-btn', '↻ Traverse Circle', 'amber')}
+          ${btnHTML('cll-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('cll-head-btn').onclick = () => {
+          if (AppState.isBusy) return;
+          const v = Number(document.getElementById('cll-input').value) || randomInt(10, 99);
+          document.getElementById('cll-input').value = '';
+          this.nodes.unshift(v);
+          this.render({ 0: 'state-active' });
+        };
+        document.getElementById('cll-tail-btn').onclick = () => {
+          if (AppState.isBusy) return;
+          const v = Number(document.getElementById('cll-input').value) || randomInt(10, 99);
+          document.getElementById('cll-input').value = '';
+          this.nodes.push(v);
+          this.render({ [this.nodes.length - 1]: 'state-active' });
+        };
+        document.getElementById('cll-del-head-btn').onclick = () => {
+          if (AppState.isBusy || this.nodes.length === 0) return;
+          this.nodes.shift();
+          this.render();
+        };
+        document.getElementById('cll-trv-btn').onclick = () => this.traverseCircle();
+        document.getElementById('cll-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.nodes = [5, 15, 25, 35];
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.render();
+        };
+
+        updateInfoPanel({
+          opName: 'Circular Linked List Ready',
+          description: 'Tail node next pointer loops directly back to HEAD with no NULL terminator.',
+          avg: 'O(1) / O(n)', avgNote: 'O(1) with tail pointer, O(n) scan',
+          worst: 'O(n)', worstNote: 'Full cycle traversal',
+          space: 'O(n)', spaceNote: 'n circular nodes'
+        });
+
+        this.render();
+      },
+
+      render(highlights = {}, loopHighlight = false) {
+        const stage = document.getElementById('workspace-stage');
+        const items = this.nodes.map((val, idx) => {
+          const hl = highlights[idx] || '';
+          const isLast = idx === this.nodes.length - 1;
+          return `
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="flex flex-col items-center">
+                <span class="text-[10px] font-mono font-bold mb-1 ${idx === 0 ? 'text-teal-300' : 'text-transparent'}">HEAD</span>
+                <div class="node-pop-in w-20 h-14 rounded-xl bg-slate-900 border-2 border-teal-400/60 flex flex-col items-center justify-center font-mono shadow ${hl}">
+                  <span class="text-sm font-bold text-white">${val}</span>
+                  <span class="text-[10px] text-slate-400">next</span>
+                </div>
+              </div>
+              <span class="font-mono text-xs ${isLast ? (loopHighlight ? 'text-amber-300 font-bold' : 'text-teal-300') : 'text-teal-300'}">${isLast ? '↻ HEAD' : '→'}</span>
+            </div>
+          `;
+        }).join('');
+
+        stage.innerHTML = `
+          <div class="w-full max-w-5xl flex flex-col items-center gap-6">
+            <div class="w-full overflow-x-auto pb-3 flex items-center justify-center min-h-[120px]">
+              ${this.nodes.length ? `<div class="flex items-center gap-1 px-4">${items}</div>` : '<div class="text-sm font-mono text-slate-500">Circular list is empty</div>'}
+            </div>
+            ${traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Traverse Circle to walk around to HEAD...')}
+          </div>
+        `;
+      },
+
+      async traverseCircle() {
+        if (AppState.isBusy || this.nodes.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.activeOrder = 'Circular Traversal (HEAD → ... → Tail → HEAD)';
+        this.traversalOutput = [];
+        const visited = {};
+        for (let i = 0; i < this.nodes.length; i++) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(this.nodes[i]);
+          this.render({ ...visited, [i]: 'state-compare' }, i === this.nodes.length - 1);
+          visited[i] = 'state-found';
+          await sleep(Math.max(260, AppState.animDelay * 0.8));
+        }
+        if (myRun === AppState.runId) {
+          this.traversalOutput.push(`${this.nodes[0]} (HEAD)`);
+          this.render({ 0: 'state-active' }, true);
+          showToast('Completed full circular loop back to HEAD', 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 6: SPARSE MATRIX (2D GRID + TRIPLET TABLE)
+     * ============================================================================
+     */
+    const SparseMatrixModule = {
+      title: 'Sparse Matrix',
+      badge: 'Compact Representation',
+      subtitle: '5×5 grid mostly filled with zeroes paired with a compact (Row, Column, Value) triplet table.',
+      rows: 5,
+      cols: 5,
+      grid: [],
+
+      init() {
+        this.resetGrid();
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('sp-row', 'Row (0-4)', 'number')}
+          ${inputHTML('sp-col', 'Col (0-4)', 'number')}
+          ${inputHTML('sp-val', 'Value', 'number')}
+          ${btnHTML('sp-add-btn', 'Add Element', 'primary')}
+          ${btnHTML('sp-rand-btn', '+ Random Non-Zero', 'emerald')}
+          ${btnHTML('sp-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('sp-add-btn').onclick = () => this.addElement();
+        document.getElementById('sp-rand-btn').onclick = () => {
+          document.getElementById('sp-row').value = randomInt(0, 4);
+          document.getElementById('sp-col').value = randomInt(0, 4);
+          document.getElementById('sp-val').value = randomInt(1, 9);
+          this.addElement();
+        };
+        document.getElementById('sp-reset-btn').onclick = () => {
+          this.resetGrid();
+          showToast('Reset 5×5 Sparse Matrix', 'info');
+        };
+
+        updateInfoPanel({
+          opName: 'Sparse Matrix Ready',
+          description: 'Non-zero entries are stored as (row, col, value) triplets to save memory on sparse grids.',
+          avg: 'O(1) / O(k)', avgNote: 'Direct cell update / k triplets',
+          worst: 'O(k)', worstNote: 'k = number of non-zero entries',
+          space: 'O(k)', spaceNote: '3k integers vs r×c grid'
+        });
+
+        this.render();
+      },
+
+      resetGrid() {
+        this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(0));
+        this.grid[0][2] = 7;
+        this.grid[2][1] = 4;
+        this.grid[4][4] = 9;
+        this.render();
+      },
+
+      getTriplets() {
+        const list = [];
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            if (this.grid[r][c] !== 0) list.push({ r, c, v: this.grid[r][c] });
+          }
+        }
+        return list;
+      },
+
+      render(activeCell = null) {
+        const stage = document.getElementById('workspace-stage');
+        const triplets = this.getTriplets();
+
+        const cellsHTML = [];
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const val = this.grid[r][c];
+            const isActive = activeCell && activeCell.r === r && activeCell.c === c;
+            cellsHTML.push(`
+              <div class="w-12 h-12 rounded-lg border font-mono text-sm flex items-center justify-center transition ${isActive ? 'state-active font-bold' : val !== 0 ? 'bg-purple-500/20 border-purple-400/60 text-purple-200 font-bold' : 'bg-slate-900/70 border-slate-800 text-slate-600'}">
+                ${val}
+              </div>
+            `);
+          }
+        }
+
+        const tripletRows = triplets.map((t, idx) => {
+          const isActive = activeCell && activeCell.r === t.r && activeCell.c === t.c;
+          return `
+            <tr class="${isActive ? 'bg-indigo-500/20 text-indigo-200 font-bold' : 'border-b border-slate-800/70 text-slate-300'}">
+              <td class="px-3 py-1.5 font-mono text-xs">${idx}</td>
+              <td class="px-3 py-1.5 font-mono text-xs">${t.r}</td>
+              <td class="px-3 py-1.5 font-mono text-xs">${t.c}</td>
+              <td class="px-3 py-1.5 font-mono text-xs text-purple-300 font-bold">${t.v}</td>
+            </tr>
+          `;
+        }).join('');
+
+        stage.innerHTML = `
+          <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col items-center gap-3">
+              <div class="text-xs font-mono uppercase tracking-wider text-slate-400">5×5 Dense Grid</div>
+              <div class="grid grid-cols-5 gap-2">${cellsHTML.join('')}</div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between text-xs font-mono">
+                <span class="uppercase tracking-wider text-purple-300 font-semibold">Triplet Table (Row, Col, Val)</span>
+                <span class="text-slate-400">Non-zeros: ${triplets.length}</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-700 text-[11px] font-mono text-slate-400">
+                      <th class="px-3 py-1.5">#</th>
+                      <th class="px-3 py-1.5">Row</th>
+                      <th class="px-3 py-1.5">Col</th>
+                      <th class="px-3 py-1.5">Val</th>
+                    </tr>
+                  </thead>
+                  <tbody>${tripletRows}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      addElement() {
+        const r = Number(document.getElementById('sp-row').value);
+        const c = Number(document.getElementById('sp-col').value);
+        const v = Number(document.getElementById('sp-val').value);
+        if (!Number.isInteger(r) || r < 0 || r >= this.rows || !Number.isInteger(c) || c < 0 || c >= this.cols || Number.isNaN(v)) {
+          showToast('Row and Col must be integers between 0 and 4', 'error');
+          return;
+        }
+        this.grid[r][c] = v;
+        this.render({ r, c });
+        updateInfoPanel({
+          opName: `Set(${r}, ${c}) = ${v}`,
+          description: v === 0
+            ? `Cleared cell (${r}, ${c}) back to 0 and removed its triplet entry.`
+            : `Updated cell (${r}, ${c}) to ${v} and synced compact triplet table.`
+        });
+        showToast(`Updated (${r}, ${c}) → ${v}`, 'success');
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 7: BINARY TREE (STRUCTURE & CONSTRUCTION)
+     * ============================================================================
+     */
+    const BinaryTreeModule = {
+      title: 'Binary Tree',
+      badge: 'Hierarchical Structure',
+      subtitle: 'Level-ordered binary tree where each node has at most two children (left and right).',
+      values: [10, 20, 30, 40, 50, 60, 70],
+
+      init() {
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('bt-input', 'Node Val', 'number')}
+          ${btnHTML('bt-add-btn', '+ Add Node', 'primary')}
+          ${btnHTML('bt-rand-btn', '+ Random Node', 'emerald')}
+          ${btnHTML('bt-clear-btn', 'Clear Tree', 'rose')}
+          ${btnHTML('bt-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('bt-add-btn').onclick = () => this.addNode();
+        document.getElementById('bt-rand-btn').onclick = () => {
+          document.getElementById('bt-input').value = randomInt(10, 99);
+          this.addNode();
+        };
+        document.getElementById('bt-clear-btn').onclick = () => {
+          if (AppState.isBusy) return;
+          AppState.runId++;
+          this.values = [];
+          this.render();
+          showToast('Cleared Binary Tree', 'info');
+          updateInfoPanel({
+            opName: 'Clear Binary Tree',
+            description: 'Removed all nodes from the binary tree (Size = 0, Height = 0).'
+          });
+        };
+        document.getElementById('bt-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.values = [10, 20, 30, 40, 50, 60, 70];
+          this.render();
+          showToast('Reset Binary Tree', 'info');
+          updateInfoPanel({
+            opName: 'Binary Tree Reset',
+            description: 'Restored sample binary tree with 7 nodes across 3 levels.'
+          });
+        };
+
+        document.getElementById('bt-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') this.addNode();
+        });
+
+        updateInfoPanel({
+          opName: 'Binary Tree Ready',
+          description: 'Insert nodes in level-order to inspect parent-child relationships, tree size, and height.',
+          avg: 'O(n)', avgNote: 'Level-order insertion scan',
+          worst: 'O(n)', worstNote: 'Unbalanced / skewed tree',
+          space: 'O(n)', spaceNote: 'n stored tree nodes'
+        });
+
+        this.render();
+      },
+
+      buildTree() {
+        if (this.values.length === 0) return null;
+        const nodes = this.values.map((v, idx) => ({ id: `bt-${idx}`, val: v, left: null, right: null }));
+        for (let i = 0; i < nodes.length; i++) {
+          const leftIdx = 2 * i + 1;
+          const rightIdx = 2 * i + 2;
+          if (leftIdx < nodes.length) nodes[i].left = nodes[leftIdx];
+          if (rightIdx < nodes.length) nodes[i].right = nodes[rightIdx];
+        }
+        return nodes[0];
+      },
+
+      getHeight() {
+        if (this.values.length === 0) return 0;
+        return Math.floor(Math.log2(this.values.length)) + 1;
+      },
+
+      render(highlights = {}, edgeHighlights = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const root = this.buildTree();
+        const size = this.values.length;
+        const height = this.getHeight();
+        const leafCount = size === 0 ? 0 : Math.max(0, size - Math.floor(size / 2));
+        const footerHTML = `
+          <div class="w-full max-w-3xl bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+            <div class="flex items-center gap-4">
+              <span class="text-slate-400">Nodes: <strong class="text-white">${size}</strong></span>
+              <span class="text-slate-400">Height: <strong class="text-cyan-300">${height}</strong></span>
+              <span class="text-slate-400">Leaves: <strong class="text-emerald-300">${leafCount}</strong></span>
+            </div>
+            <div class="text-slate-400 truncate">
+              Array: <span class="text-indigo-300">[${this.values.join(', ')}]</span>
+            </div>
+          </div>
+        `;
+
+        renderHierarchicalTree(stage, root, { highlights, edgeHighlights, footerHTML });
+      },
+
+      async addNode() {
+        if (AppState.isBusy) return;
+        if (this.values.length >= 15) {
+          showToast('Max 15 nodes supported for clear tree layout!', 'warning');
+          return;
+        }
+        const input = document.getElementById('bt-input');
+        const val = input.value.trim() === '' ? randomInt(10, 99) : Number(input.value);
+        if (Number.isNaN(val)) {
+          showToast('Please enter a valid number', 'error');
+          return;
+        }
+        input.value = '';
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+
+        this.values.push(val);
+        const newIdx = this.values.length - 1;
+        const parentIdx = Math.floor((newIdx - 1) / 2);
+        const edgeHl = newIdx > 0 ? { [`bt-${parentIdx}-bt-${newIdx}`]: '#818cf8' } : {};
+
+        updateInfoPanel({
+          opName: `AddNode(${val})`,
+          description: newIdx === 0
+            ? `Inserted ${val} as the ROOT node (index 0).`
+            : `Attached ${val} at index ${newIdx} as the ${newIdx % 2 === 1 ? 'left' : 'right'} child of node ${this.values[parentIdx]} (index ${parentIdx}).`
+        });
+
+        this.render({ [`bt-${newIdx}`]: 'state-active' }, edgeHl);
+        await sleep(550);
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast(`Added node ${val} to Binary Tree`, 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 8: TREE TRAVERSALS (INORDER, PREORDER, POSTORDER, LEVEL-ORDER)
+     * ============================================================================
+     */
+    const TreeTraversalsModule = {
+      title: 'Tree Traversals',
+      badge: 'DFS & BFS Algorithms',
+      subtitle: 'Step-by-step animated exploration of Inorder, Preorder, Postorder, and Level-Order (BFS) traversals.',
+      values: [10, 20, 30, 40, 50, 60, 70],
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('trv-input', 'Node Val', 'number')}
+          ${btnHTML('trv-add-btn', '+ Add Node', 'secondary')}
+          ${btnHTML('trv-inorder-btn', 'Inorder (L-Root-R)', 'amber')}
+          ${btnHTML('trv-preorder-btn', 'Preorder (Root-L-R)', 'emerald')}
+          ${btnHTML('trv-postorder-btn', 'Postorder (L-R-Root)', 'primary')}
+          ${btnHTML('trv-level-btn', 'Level-Order (BFS)', 'amber')}
+          ${btnHTML('trv-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('trv-add-btn').onclick = () => this.addNode();
+        document.getElementById('trv-inorder-btn').onclick = () => this.runTraversal('inorder');
+        document.getElementById('trv-preorder-btn').onclick = () => this.runTraversal('preorder');
+        document.getElementById('trv-postorder-btn').onclick = () => this.runTraversal('postorder');
+        document.getElementById('trv-level-btn').onclick = () => this.runTraversal('levelorder');
+        document.getElementById('trv-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.values = [10, 20, 30, 40, 50, 60, 70];
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.render();
+          updateInfoPanel({
+            opName: 'Tree Traversals Reset',
+            description: 'Reset sample tree [10, 20, 30, 40, 50, 60, 70]. Select a traversal strategy above.'
+          });
+        };
+
+        document.getElementById('trv-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') this.addNode();
+        });
+
+        updateInfoPanel({
+          opName: 'Tree Traversals Ready',
+          description: 'DFS (Inorder, Preorder, Postorder) uses recursion/stack; BFS (Level-Order) visits level-by-level via a queue.',
+          avg: 'O(n)', avgNote: 'Visits every node once',
+          worst: 'O(n)', worstNote: 'Linear time in n nodes',
+          space: 'O(h) / O(w)', spaceNote: 'Recursion height h or queue width w'
+        });
+
+        this.render();
+      },
+
+      buildTree() {
+        if (this.values.length === 0) return null;
+        const nodes = this.values.map((v, idx) => ({ id: `trv-${idx}`, val: v, left: null, right: null }));
+        for (let i = 0; i < nodes.length; i++) {
+          const leftIdx = 2 * i + 1;
+          const rightIdx = 2 * i + 2;
+          if (leftIdx < nodes.length) nodes[i].left = nodes[leftIdx];
+          if (rightIdx < nodes.length) nodes[i].right = nodes[rightIdx];
+        }
+        return nodes[0];
+      },
+
+      render(highlights = {}, edgeHighlights = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const root = this.buildTree();
+        const footerHTML = traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Inorder, Preorder, Postorder, or Level-Order to stream visited nodes...');
+
+        renderHierarchicalTree(stage, root, { highlights, edgeHighlights, footerHTML });
+      },
+
+      async addNode() {
+        if (AppState.isBusy) return;
+        if (this.values.length >= 15) {
+          showToast('Max 15 nodes supported for clear tree layout!', 'warning');
+          return;
+        }
+        const input = document.getElementById('trv-input');
+        const val = input.value.trim() === '' ? randomInt(10, 99) : Number(input.value);
+        if (Number.isNaN(val)) {
+          showToast('Please enter a valid number', 'error');
+          return;
+        }
+        input.value = '';
+        this.values.push(val);
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        this.render({ [`trv-${this.values.length - 1}`]: 'state-active' });
+        showToast(`Appended node ${val}`, 'success');
+      },
+
+      async runTraversal(type) {
+        if (AppState.isBusy || this.values.length === 0) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const root = this.buildTree();
+        const sequence = [];
+
+        if (type === 'levelorder') {
+          const queue = [{ node: root, parent: null }];
+          while (queue.length > 0) {
+            const item = queue.shift();
+            sequence.push(item);
+            if (item.node.left) queue.push({ node: item.node.left, parent: item.node });
+            if (item.node.right) queue.push({ node: item.node.right, parent: item.node });
+          }
+        } else {
+          function dfs(node, parent = null) {
+            if (!node) return;
+            if (type === 'preorder') sequence.push({ node, parent });
+            dfs(node.left, node);
+            if (type === 'inorder') sequence.push({ node, parent });
+            dfs(node.right, node);
+            if (type === 'postorder') sequence.push({ node, parent });
+          }
+          dfs(root, null);
+        }
+
+        const labels = {
+          inorder: 'Inorder (Left → Root → Right)',
+          preorder: 'Preorder (Root → Left → Right)',
+          postorder: 'Postorder (Left → Right → Root)',
+          levelorder: 'Level-Order (Breadth-First)'
+        };
+        this.activeOrder = labels[type];
+        this.traversalOutput = [];
+        updateInfoPanel({
+          opName: labels[type],
+          description: `Executing ${labels[type]} traversal across ${sequence.length} nodes.`
+        });
+
+        const visitedHl = {};
+        const edgeHl = {};
+        for (const { node, parent } of sequence) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(node.val);
+          if (parent) edgeHl[`${parent.id}-${node.id}`] = '#f59e0b';
+          this.render({ ...visitedHl, [node.id]: 'state-compare' }, edgeHl);
+          visitedHl[node.id] = 'state-found';
+          await sleep(Math.max(280, AppState.animDelay * 0.85));
+        }
+
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast(`${labels[type]} Complete!`, 'success');
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 9: BINARY SEARCH TREE (BST)
+     * ============================================================================
+     */
+    let bstNodeCounter = 1;
+    class BSTNode {
+      constructor(val) {
+        this.id = `bst-${bstNodeCounter++}`;
+        this.val = val;
+        this.left = null;
+        this.right = null;
+      }
+    }
+
+    const BSTModule = {
+      title: 'Binary Search Tree (BST)',
+      badge: 'Ordered Search Tree',
+      subtitle: 'Invariant: Left Subtree < Node < Right Subtree. Inorder traversal always yields sorted ascending keys.',
+      root: null,
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('bst-input', 'Key', 'number')}
+          ${btnHTML('bst-ins-btn', 'Insert(val)', 'primary')}
+          ${btnHTML('bst-search-btn', 'Search(val)', 'emerald')}
+          ${btnHTML('bst-del-btn', 'Delete(val)', 'rose')}
+          ${btnHTML('bst-inorder-btn', 'Inorder (Sorted)', 'amber')}
+          ${btnHTML('bst-preorder-btn', 'Preorder', 'secondary')}
+          ${btnHTML('bst-postorder-btn', 'Postorder', 'secondary')}
+          ${btnHTML('bst-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('bst-ins-btn').onclick = () => this.insert();
+        document.getElementById('bst-search-btn').onclick = () => this.search();
+        document.getElementById('bst-del-btn').onclick = () => this.deleteKey();
+        document.getElementById('bst-inorder-btn').onclick = () => this.runTraversal('inorder');
+        document.getElementById('bst-preorder-btn').onclick = () => this.runTraversal('preorder');
+        document.getElementById('bst-postorder-btn').onclick = () => this.runTraversal('postorder');
+        document.getElementById('bst-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.seedDefault();
+        };
+
+        updateInfoPanel({
+          opName: 'Binary Search Tree Ready',
+          description: 'Comparisons guide traversal Left (key < node) or Right (key > node). Inorder visits keys in ascending order.',
+          avg: 'O(log n)', avgNote: 'Balanced search/insert',
+          worst: 'O(n)', worstNote: 'Skewed chain or full traversal',
+          space: 'O(n)', spaceNote: 'n tree nodes'
+        });
+
+        this.seedDefault();
+      },
+
+      seedDefault() {
+        this.root = null;
+        [50, 30, 70, 20, 40, 60, 80].forEach((v) => {
+          this.root = this.insertPlain(this.root, v);
+        });
+        this.render();
+      },
+
+      insertPlain(node, val) {
+        if (!node) return new BSTNode(val);
+        if (val < node.val) node.left = this.insertPlain(node.left, val);
+        else if (val > node.val) node.right = this.insertPlain(node.right, val);
+        return node;
+      },
+
+      render(highlights = {}, edgeHighlights = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const footerHTML = traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Inorder, Preorder, or Postorder to traverse BST...');
+        renderHierarchicalTree(stage, this.root, { highlights, edgeHighlights, footerHTML });
+      },
+
+      async runTraversal(type) {
+        if (AppState.isBusy || !this.root) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const sequence = [];
+
+        function dfs(node, parent = null) {
+          if (!node) return;
+          if (type === 'preorder') sequence.push({ node, parent });
+          dfs(node.left, node);
+          if (type === 'inorder') sequence.push({ node, parent });
+          dfs(node.right, node);
+          if (type === 'postorder') sequence.push({ node, parent });
+        }
+        dfs(this.root, null);
+
+        const labels = {
+          inorder: 'BST Inorder (Sorted Ascending)',
+          preorder: 'BST Preorder (Root → L → R)',
+          postorder: 'BST Postorder (L → R → Root)'
+        };
+        this.activeOrder = labels[type];
+        this.traversalOutput = [];
+        updateInfoPanel({
+          opName: labels[type],
+          description: type === 'inorder'
+            ? 'Inorder DFS visits Left subtree, Root, then Right subtree — producing keys in strictly sorted ascending order!'
+            : `Executing ${labels[type]} traversal across ${sequence.length} BST nodes.`
+        });
+
+        const visitedHl = {};
+        const edgeHl = {};
+        for (const { node, parent } of sequence) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(node.val);
+          if (parent) edgeHl[`${parent.id}-${node.id}`] = '#f59e0b';
+          this.render({ ...visitedHl, [node.id]: 'state-compare' }, edgeHl);
+          visitedHl[node.id] = 'state-found';
+          await sleep(Math.max(280, AppState.animDelay * 0.85));
+        }
+
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast(`${labels[type]} Complete!`, 'success');
+          AppState.isBusy = false;
+        }
+      },
+
+      getInputVal(allowRandom = false) {
+        const el = document.getElementById('bst-input');
+        if (!el) return null;
+        if (el.value.trim() === '') return allowRandom ? randomInt(10, 95) : null;
+        const n = Number(el.value);
+        el.value = '';
+        return Number.isNaN(n) ? null : n;
+      },
+
+      async insert() {
+        if (AppState.isBusy) return;
+        const val = this.getInputVal(true);
+        if (val === null) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const hl = {};
+        const ehl = {};
+        let curr = this.root;
+        let parent = null;
+
+        if (!curr) {
+          this.root = new BSTNode(val);
+          this.render({ [this.root.id]: 'state-active' });
+          await sleep(AppState.animDelay);
+          if (myRun === AppState.runId) { this.render(); AppState.isBusy = false; }
+          return;
+        }
+
+        while (curr) {
+          if (myRun !== AppState.runId) return;
+          parent = curr;
+          hl[curr.id] = 'state-compare';
+          this.render(hl, ehl);
+          await sleep(340);
+          if (val === curr.val) {
+            showToast(`Key ${val} already exists in BST`, 'warning');
+            this.render();
+            AppState.isBusy = false;
+            return;
+          }
+          const next = val < curr.val ? curr.left : curr.right;
+          if (next) ehl[`${curr.id}-${next.id}`] = '#f59e0b';
+          curr = next;
+        }
+
+        const created = new BSTNode(val);
+        if (val < parent.val) parent.left = created;
+        else parent.right = created;
+        ehl[`${parent.id}-${created.id}`] = '#818cf8';
+        hl[created.id] = 'state-active';
+        this.render(hl, ehl);
+        updateInfoPanel({ opName: `Insert(${val})`, description: `Inserted ${val} as ${val < parent.val ? 'left' : 'right'} child of ${parent.val}.` });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) { this.render(); AppState.isBusy = false; }
+      },
+
+      async search() {
+        if (AppState.isBusy || !this.root) return;
+        const val = this.getInputVal(false);
+        if (val === null) {
+          showToast('Enter a key to search', 'warning');
+          return;
+        }
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const hl = {};
+        const ehl = {};
+        let curr = this.root;
+
+        while (curr) {
+          if (myRun !== AppState.runId) return;
+          if (curr.val === val) {
+            hl[curr.id] = 'state-found';
+            this.render(hl, ehl);
+            updateInfoPanel({ opName: `Search(${val}) → Found`, description: `Located key ${val} in BST.` });
+            showToast(`Found ${val}!`, 'success');
+            await sleep(AppState.animDelay);
+            if (myRun === AppState.runId) { this.render(); AppState.isBusy = false; }
+            return;
+          }
+          hl[curr.id] = 'state-compare';
+          const next = val < curr.val ? curr.left : curr.right;
+          if (next) ehl[`${curr.id}-${next.id}`] = '#f59e0b';
+          this.render(hl, ehl);
+          await sleep(360);
+          curr = next;
+        }
+
+        showToast(`Key ${val} not found`, 'error');
+        this.render();
+        AppState.isBusy = false;
+      },
+
+      deleteNodePlain(node, key) {
+        if (!node) return null;
+        if (key < node.val) {
+          node.left = this.deleteNodePlain(node.left, key);
+        } else if (key > node.val) {
+          node.right = this.deleteNodePlain(node.right, key);
+        } else {
+          if (!node.left) return node.right;
+          if (!node.right) return node.left;
+          let succ = node.right;
+          while (succ.left) succ = succ.left;
+          node.val = succ.val;
+          node.right = this.deleteNodePlain(node.right, succ.val);
+        }
+        return node;
+      },
+
+      async deleteKey() {
+        if (AppState.isBusy || !this.root) return;
+        const val = this.getInputVal(false);
+        if (val === null) {
+          showToast('Enter a key to delete', 'warning');
+          return;
+        }
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        let curr = this.root;
+        const hl = {};
+        while (curr && curr.val !== val) {
+          hl[curr.id] = 'state-compare';
+          this.render(hl);
+          await sleep(300);
+          curr = val < curr.val ? curr.left : curr.right;
+        }
+        if (curr) {
+          hl[curr.id] = 'state-delete';
+          this.render(hl);
+          await sleep(380);
+          if (myRun === AppState.runId) {
+            this.root = this.deleteNodePlain(this.root, val);
+            this.render();
+            showToast(`Deleted ${val}`, 'success');
+          }
+        } else {
+          showToast(`Key ${val} not found`, 'warning');
+          this.render();
+        }
+        AppState.isBusy = false;
+      }
+    };
+
+    /**
+     * ============================================================================
+     * MODULE 10: AVL SELF-BALANCING TREE (WITH ROTATION ANIMATIONS)
+     * ============================================================================
+     */
+    let avlNodeCounter = 1;
+    class AVLNode {
+      constructor(val) {
+        this.id = `avl-${avlNodeCounter++}`;
+        this.val = val;
+        this.left = null;
+        this.right = null;
+        this.height = 1;
+        this.bf = 0;
+      }
+    }
+
+    const AVLModule = {
+      title: 'AVL Self-Balancing Tree',
+      badge: 'Height-Balanced BST',
+      subtitle: 'Maintains |Balance Factor| ≤ 1 at every node using LL, RR, LR, and RL tree rotations.',
+      root: null,
+      traversalOutput: [],
+      activeOrder: '',
+
+      init() {
+        this.traversalOutput = [];
+        this.activeOrder = '';
+        const controls = document.getElementById('controls-container');
+        controls.innerHTML = `
+          ${inputHTML('avl-input', 'Key', 'number')}
+          ${btnHTML('avl-ins-btn', 'Insert(val)', 'primary')}
+          ${btnHTML('avl-demo-ll', 'Demo LL (Right Rot)', 'amber')}
+          ${btnHTML('avl-demo-lr', 'Demo LR (Left-Right)', 'emerald')}
+          ${btnHTML('avl-inorder-btn', 'Inorder (Sorted)', 'amber')}
+          ${btnHTML('avl-preorder-btn', 'Preorder', 'secondary')}
+          ${btnHTML('avl-postorder-btn', 'Postorder', 'secondary')}
+          ${btnHTML('avl-reset-btn', 'Reset', 'secondary')}
+        `;
+
+        document.getElementById('avl-ins-btn').onclick = () => this.insertFromInput();
+        document.getElementById('avl-demo-ll').onclick = () => this.runPreset([30, 20, 10], 'LL Imbalance → Right Rotation');
+        document.getElementById('avl-demo-lr').onclick = () => this.runPreset([30, 10, 20], 'LR Imbalance → Left-Right Rotation');
+        document.getElementById('avl-inorder-btn').onclick = () => this.runTraversal('inorder');
+        document.getElementById('avl-preorder-btn').onclick = () => this.runTraversal('preorder');
+        document.getElementById('avl-postorder-btn').onclick = () => this.runTraversal('postorder');
+        document.getElementById('avl-reset-btn').onclick = () => {
+          AppState.runId++;
+          AppState.isBusy = false;
+          this.traversalOutput = [];
+          this.activeOrder = '';
+          this.root = null;
+          [40, 20, 60, 10, 30].forEach((v) => { this.root = this.insertBalancedSilent(this.root, v); });
+          this.render();
+          updateInfoPanel({
+            opName: 'AVL Tree Reset',
+            description: 'Balanced AVL tree initialized. Insert values that skew height to trigger automatic rotations.'
+          });
+        };
+
+        updateInfoPanel({
+          opName: 'AVL Tree Ready',
+          description: 'Balance Factor (BF) = height(left) - height(right). Rotations trigger whenever |BF| > 1.',
+          avg: 'O(log n)', avgNote: 'Strictly height-balanced',
+          worst: 'O(log n)', worstNote: 'Guaranteed logarithmic height',
+          space: 'O(n)', spaceNote: 'n tree nodes'
+        });
+
+        this.root = null;
+        [40, 20, 60, 10, 30].forEach((v) => { this.root = this.insertBalancedSilent(this.root, v); });
+        this.render();
+      },
+
+      getHeight(n) {
+        return n ? n.height : 0;
+      },
+
+      updateMeta(n) {
+        if (!n) return;
+        const lh = this.getHeight(n.left);
+        const rh = this.getHeight(n.right);
+        n.height = Math.max(lh, rh) + 1;
+        n.bf = lh - rh;
+      },
+
+      rotateRight(y) {
+        const x = y.left;
+        const t2 = x.right;
+        x.right = y;
+        y.left = t2;
+        this.updateMeta(y);
+        this.updateMeta(x);
+        return x;
+      },
+
+      rotateLeft(x) {
+        const y = x.right;
+        const t2 = y.left;
+        y.left = x;
+        x.right = t2;
+        this.updateMeta(x);
+        this.updateMeta(y);
+        return y;
+      },
+
+      insertBalancedSilent(node, val) {
+        if (!node) return new AVLNode(val);
+        if (val < node.val) node.left = this.insertBalancedSilent(node.left, val);
+        else if (val > node.val) node.right = this.insertBalancedSilent(node.right, val);
+        else return node;
+
+        this.updateMeta(node);
+        if (node.bf > 1 && val < node.left.val) return this.rotateRight(node);
+        if (node.bf < -1 && val > node.right.val) return this.rotateLeft(node);
+        if (node.bf > 1 && val > node.left.val) {
+          node.left = this.rotateLeft(node.left);
+          return this.rotateRight(node);
+        }
+        if (node.bf < -1 && val < node.right.val) {
+          node.right = this.rotateRight(node.right);
+          return this.rotateLeft(node);
+        }
+        return node;
+      },
+
+      render(highlights = {}, edgeHighlights = {}) {
+        const stage = document.getElementById('workspace-stage');
+        const footerHTML = traversalBarHTML(this.activeOrder, this.traversalOutput, 'Click Inorder, Preorder, or Postorder to traverse AVL tree...');
+        renderHierarchicalTree(stage, this.root, {
+          highlights,
+          edgeHighlights,
+          showBalanceFactor: true,
+          footerHTML
+        });
+      },
+
+      async runTraversal(type) {
+        if (AppState.isBusy || !this.root) return;
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        const sequence = [];
+
+        function dfs(node, parent = null) {
+          if (!node) return;
+          if (type === 'preorder') sequence.push({ node, parent });
+          dfs(node.left, node);
+          if (type === 'inorder') sequence.push({ node, parent });
+          dfs(node.right, node);
+          if (type === 'postorder') sequence.push({ node, parent });
+        }
+        dfs(this.root, null);
+
+        const labels = {
+          inorder: 'AVL Inorder (Sorted Ascending)',
+          preorder: 'AVL Preorder (Root → L → R)',
+          postorder: 'AVL Postorder (L → R → Root)'
+        };
+        this.activeOrder = labels[type];
+        this.traversalOutput = [];
+        updateInfoPanel({
+          opName: labels[type],
+          description: `Traversing balanced AVL tree (${sequence.length} nodes) in ${labels[type]} order.`
+        });
+
+        const visitedHl = {};
+        const edgeHl = {};
+        for (const { node, parent } of sequence) {
+          if (myRun !== AppState.runId) return;
+          this.traversalOutput.push(node.val);
+          if (parent) edgeHl[`${parent.id}-${node.id}`] = '#f59e0b';
+          this.render({ ...visitedHl, [node.id]: 'state-compare' }, edgeHl);
+          visitedHl[node.id] = 'state-found';
+          await sleep(Math.max(280, AppState.animDelay * 0.85));
+        }
+
+        if (myRun === AppState.runId) {
+          this.render();
+          showToast(`${labels[type]} Complete!`, 'success');
+          AppState.isBusy = false;
+        }
+      },
+
+      async insertFromInput() {
+        if (AppState.isBusy) return;
+        const input = document.getElementById('avl-input');
+        const val = input.value.trim() === '' ? randomInt(10, 95) : Number(input.value);
+        if (Number.isNaN(val)) return;
+        input.value = '';
+        await this.insertSingleAnimated(val);
+      },
+
+      async runPreset(values, label) {
+        if (AppState.isBusy) return;
+        this.root = null;
+        this.render();
+        for (const v of values) {
+          await this.insertSingleAnimated(v, label);
+        }
+      },
+
+      async insertSingleAnimated(val, label = '') {
+        AppState.isBusy = true;
+        const myRun = ++AppState.runId;
+        this.root = this.insertBalancedSilent(this.root, val);
+        this.render();
+        updateInfoPanel({
+          opName: label || `AVL Insert(${val})`,
+          description: `Inserted ${val} and automatically rebalanced tree so every node satisfies |BF| ≤ 1.`
+        });
+        await sleep(AppState.animDelay);
+        if (myRun === AppState.runId) {
+          this.render();
+          AppState.isBusy = false;
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * NAVIGATION, SIDEBAR & SPEED CONTROLLER INITIALIZATION
+     * ============================================================================
+     */
+    const Modules = {
+      stack: StackModule,
+      queue: QueueModule,
+      hanoi: HanoiModule,
+      sll: SinglyLinkedListModule,
+      cll: CircularLinkedListModule,
+      sparse: SparseMatrixModule,
+      btree: BinaryTreeModule,
+      traversal: TreeTraversalsModule,
+      bst: BSTModule,
+      avl: AVLModule
+    };
+
+    function activateModule(key) {
+      const mod = Modules[key] || Modules.stack;
+      AppState.activeModule = key;
+      AppState.runId++;
+      AppState.isBusy = false;
+
+      document.getElementById('module-title').textContent = mod.title;
+      document.getElementById('module-badge').textContent = mod.badge;
+      document.getElementById('module-subtitle').textContent = mod.subtitle;
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.module === key;
+        btn.classList.toggle('bg-indigo-600/20', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('border', isActive);
+        btn.classList.toggle('border-indigo-500/40', isActive);
+        btn.classList.toggle('text-slate-300', !isActive);
+      });
+
+      mod.init();
+
+      // Close mobile drawer on selection
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => activateModule(btn.dataset.module));
+      });
+
+      const speedSlider = document.getElementById('global-speed');
+      const speedLabel = document.getElementById('speed-label');
+      const updateSpeed = () => {
+        if (!speedSlider) return;
+        const ms = Number(speedSlider.value);
+        AppState.animDelay = ms;
+        if (speedLabel) {
+          const mult = (500 / ms).toFixed(1);
+          speedLabel.textContent = `${mult}x`;
+        }
+      };
+      if (speedSlider) {
+        speedSlider.addEventListener('input', updateSpeed);
+        updateSpeed();
+      }
+
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      if (mobileMenuBtn && sidebar && backdrop) {
+        mobileMenuBtn.addEventListener('click', () => {
+          sidebar.classList.remove('-translate-x-full');
+          backdrop.classList.remove('hidden');
+        });
+      }
+      const closeDrawer = () => {
+        if (sidebar) sidebar.classList.add('-translate-x-full');
+        if (backdrop) backdrop.classList.add('hidden');
+      };
+      const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+      if (closeSidebarBtn) {
+        closeSidebarBtn.addEventListener('click', closeDrawer);
+      }
+      if (backdrop) {
+        backdrop.addEventListener('click', closeDrawer);
+      }
+
+      activateModule('stack');
+    });
+  </script>
+</body>
+</html>
